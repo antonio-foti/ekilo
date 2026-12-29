@@ -835,13 +835,26 @@ void disableRawMode(int fd)
     }
 }
 
+int isXterm(void)
+{
+    const char *term = getenv("TERM");
+    return term != NULL && strncmp(term, "xterm", 5) == 0;
+}
+
 /* Called at exit to avoid remaining in raw mode. */
 void editorAtExit(void)
 {
     disableRawMode(STDIN_FILENO);
-    /* Clear screen and position cursor at top-left */
-    write(STDOUT_FILENO, "\x1b[2J", 4);
-    write(STDOUT_FILENO, "\x1b[H", 3);
+    if (isXterm())
+    {
+        write(STDOUT_FILENO, "\033[?1049l", 8);
+    }
+    else
+    {
+        /* Clear screen and position cursor at top-left */
+        write(STDOUT_FILENO, "\x1b[2J", 4);
+        write(STDOUT_FILENO, "\x1b[H", 3);
+    }
 }
 
 /* Raw mode: 1960 magic shit. */
@@ -876,6 +889,10 @@ int enableRawMode(int fd)
     if (tcsetattr(fd, TCSAFLUSH, &raw) < 0)
         goto fatal;
     E.rawmode = 1;
+    if (isXterm())
+    {
+        write(STDOUT_FILENO, "\033[?1049h", 8);
+    }
     return 0;
 
 fatal:
